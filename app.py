@@ -423,10 +423,10 @@ POLICY_ALLOCATION = [
     ("금", 0.10, 0.07, 0.13),
     ("단기채·현금·예금", 0.10, 0.10, 0.15),
 ]
-# 주식 내부 (주식 = 100)
+# 주식 내부 (주식 = 100) — 2026-12-07 개별주식 하한(15%) 삭제, 상한 25%만 / 짝인 지수 상한(85%)도 삭제, 하한 75%만
 POLICY_EQUITY_SPLIT = [
-    ("지수", 0.80, 0.75, 0.85),
-    ("개별주식", 0.20, 0.15, 0.25),
+    ("지수", 0.80, 0.75, 1.00),
+    ("개별주식", 0.20, 0.00, 0.25),
 ]
 POLICY_EQUAL_WEIGHT_CLASS2 = "S&P500동일가중"
 POLICY_EQUAL_WEIGHT_MAX_OF_EQUITY = 0.20
@@ -468,6 +468,14 @@ def policy_status(current: float, low: float, high: float) -> str:
     return "✅ 범위 내"
 
 
+def policy_band_label(low: float, high: float) -> str:
+    if low <= 0:
+        return f"상한 {high * 100:.0f}% (하한 없음)"
+    if high >= 1:
+        return f"하한 {low * 100:.0f}% (상한 없음)"
+    return f"{low * 100:.0f}~{high * 100:.0f}%"
+
+
 def policy_target_table(amounts: dict[str, float], base: float, spec: list[tuple[str, float, float, float]]) -> pd.DataFrame:
     records = []
     for name, target, low, high in spec:
@@ -486,7 +494,7 @@ def policy_target_table(amounts: dict[str, float], base: float, spec: list[tuple
                 "현재 금액": current,
                 "현재 비중": pct * 100,
                 "목표 비중": target * 100,
-                "허용범위": f"{low * 100:.0f}~{high * 100:.0f}%",
+                "허용범위": policy_band_label(low, high),
                 "목표 금액": target_amount,
                 "목표까지 조정액": target_amount - current,
                 "범위 복귀 최소 조정액": band_adjust,
@@ -524,7 +532,7 @@ def show_policy_rules() -> None:
 **자산 목표비중** · 주식 70%(65~75) · 장기채 10%(5~10) · 금 10%(7~13) · 단기채·현금·예금 10%(10~15)
 · 고물가·금리상승 국면: 장기채 하단(5%), 단기채·물가채 상단(15%)으로 기울일 수 있음
 
-**주식 내부** · 지수 80%(75~85) / 개별주식 20%(15~25) · 동일가중은 주식의 20% 이내(하한 없음), 신규 지수 매수는 시가총액가중으로 · 미국 외 지역 지수 미편입
+**주식 내부** · 지수 80%(하한 75%, 상한 없음) / 개별주식 20%(상한 25%, 하한 없음 · 2026-12-07 하한 삭제) · 동일가중은 주식의 20% 이내(하한 없음), 신규 지수 매수는 시가총액가중으로 · 미국 외 지역 지수 미편입
 
 **리밸런싱** · 허용범위 이탈 시 조정 · 월 적립금은 부족 자산에 우선 투입 · 주식 70% 이행은 2026-11-09 일괄 투입으로 완료
 · 목표비중은 시황으로 바꾸지 않고 연 1회(가을, J.P. Morgan LTCMA 발표 후) 재검토
