@@ -403,7 +403,7 @@ def show_history(history_df: pd.DataFrame) -> None:
 # 투자기준 (2026-10-13 확정) — 기준 변경 시 아래 상수만 수정
 # ---------------------------------------------------------------------------
 POLICY_DATE = "2026-10-13"
-POLICY_REVISED = "2026-11-23"  # 투자 목적·기간 의미 정정, 주택가격 비교 추가
+POLICY_REVISED = "2026-12-07"  # 버핏 주주서한 검토 반영: 개별주식 점검표·레버리지 금지·점검 근거 (2026-11-23 투자 목적·기간 정정, 주택가격 비교 추가)
 POLICY_TARGET_RETURN = 0.067  # 서울 아파트 장기 평균 상승률 (KB 시계열 1986~2023)
 
 # 자산구분1 → 정책 버킷
@@ -434,6 +434,13 @@ POLICY_USD_MIN = 0.50
 POLICY_USD_MAX = 0.70  # 2026-11-09 상한 추가 (목표 자금이 원화)
 POLICY_SINGLE_STOCK_MAX = 0.10
 POLICY_SINGLE_STOCK_REVIEW_LOSS = -0.30
+# 개별주식 점검표 (2026-12-07, 버핏 1996 주주서한) — −30% 재검토·10% 초과 검토 시 하락폭이 아니라 이 4문항으로 판단
+POLICY_STOCK_CHECKLIST = [
+    "이 사업을 내가 설명할 수 있는가 (easily-understandable business)",
+    "5·10·20년 뒤 이익이 지금보다 확실히 클 근거가 있는가",
+    "매수 가격이 합리적이었는가 (rational price)",
+    "10년 보유할 의향이 있는가",
+]
 # 투자기준에서 제외할 행: 이름/자산구분2에 아래 키워드 포함 (주택청약저축)
 POLICY_EXCLUDE_KEYWORDS = ["청약"]
 
@@ -499,8 +506,11 @@ POLICY_TABLE_CONFIG = {
 }
 
 
+POLICY_STOCK_CHECKLIST_MD = "\n".join(f"{i}. {q}" for i, q in enumerate(POLICY_STOCK_CHECKLIST, 1))
+
+
 def show_policy_rules() -> None:
-    with st.expander(f"📋 투자기준 원문 ({POLICY_DATE} 확정 · {POLICY_REVISED} 정정)", expanded=False):
+    with st.expander(f"📋 투자기준 원문 ({POLICY_DATE} 확정 · {POLICY_REVISED} 개정)", expanded=False):
         st.markdown(
             f"""
 **전제** · 목적: 서울 주택가격 대비 상대적 구입능력 유지·개선 · 2026.10~2036은 기본 운용·평가 기간(구입·청산 만기 아님)
@@ -519,9 +529,18 @@ def show_policy_rules() -> None:
 **리밸런싱** · 허용범위 이탈 시 조정 · 월 적립금은 부족 자산에 우선 투입 · 주식 70% 이행은 2026-11-09 일괄 투입으로 완료
 · 목표비중은 시황으로 바꾸지 않고 연 1회(가을, J.P. Morgan LTCMA 발표 후) 재검토
 
+**점검 주기** · 정기 점검은 월 적립금 투입 시 1회, '현재 비중이 허용범위를 벗어났는가'만 판단 · 하락 조짐·시황 예측·주택가격 대비 상대성과로 비중 조정하지 않음
+· 하락장 대응은 규칙으로 처리: 적립금은 부족해진 주식에 투입, 주식 65% 하한 이탈 시 다른 자산에서 주식으로 리밸런싱
+· 근거: J.P. Morgan Guide to Retirement 2024(S&P500 상위 10일 중 7일이 하위 10일과 2주 이내) · 버핏 2013 주주서한("macro opinions … a waste of time") · 버핏 2014 주주서한(잦은 매매·마켓 타이밍·과도한 수수료가 투자자를 해침)
+
 **통화** · 달러 노출 투자기준의 {POLICY_USD_MIN * 100:.0f}~{POLICY_USD_MAX * 100:.0f}% (환헤지 ETF는 원화로 계산) · 범위 안에서는 환율 수준으로 조정하지 않음 · 상한 초과 시 환헤지형, 하한 미달 시 환노출형으로 조정
 
 **개별주식** · 종목당 투자기준의 {POLICY_SINGLE_STOCK_MAX * 100:.0f}% 초과 시 리밸런싱 검토 · {POLICY_SINGLE_STOCK_REVIEW_LOSS * 100:.0f}% 도달 시 투자 논리 재검토(자동 매도 아님)
+· 종목별 점검표(버핏 1996 주주서한): 평온할 때 4문항 답과 '논리가 깨졌다고 볼 조건'을 기록하고, −30% 재검토·10% 초과 검토 때도 주가 하락폭이 아니라 이 4문항으로 판단
+{POLICY_STOCK_CHECKLIST_MD}
+
+**레버리지** · 신용융자·주식담보대출·레버리지/인버스 ETF 등 차입이나 배수 상품으로 투자자산을 늘리지 않음 · 주택 구입용 대출은 별개(주택구입 계획 구체화 시 전제 변경 절차)
+· 근거: 버핏 2017 주주서한(버크셔 주가 약 50% 하락 4회) · 버핏 2014("borrowed money has no place in the investor's tool kit")
 
 **지수 ETF** · 손절 기준 없음
 
@@ -643,6 +662,11 @@ def show_policy_tab(holdings: pd.DataFrame) -> None:
             },
         )
         st.caption("같은 티커는 소유자·계좌를 합산합니다. 지수 ETF는 손절 기준 없음.")
+        flagged = stock_view[(stock_view["비중 점검"] != "✅") | (stock_view["손실 점검"] != "✅")]
+        with st.expander("개별주식 점검표 (버핏 1996 주주서한) · 재검토는 하락폭이 아니라 이 4문항으로", expanded=not flagged.empty):
+            if not flagged.empty:
+                st.markdown("**점검 대상**: " + ", ".join(f"{t} ({n})" for t, n in zip(flagged["티커"], flagged["종목명"])))
+            st.markdown(POLICY_STOCK_CHECKLIST_MD + "\n\n함께 기록: 논리가 깨졌다고 볼 조건(예: 이익 성장 근거 소멸, 회계·지배구조 문제)")
 
     with st.expander("투자기준 포함 행 상세"):
         detail = base_df[["owner", "account", "policy_bucket", "asset_class1", "asset_class2", "investment_currency", "name", "market_value_krw"]].rename(
