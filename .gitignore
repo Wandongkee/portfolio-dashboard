@@ -1,0 +1,17 @@
+# 파이썬 실행 시 자동으로 생기는 임시 파일
+__pycache__/
+*.pyc
+
+# 업로드 프로그램 실행 기록(로그)
+logs/
+*.log
+
+# 비밀 키 (절대 올리지 않기)
+reb_api_key.txt
+.streamlit/secrets.toml
+
+# 백업·옛 버전 사본
+*.bak*
+backup_*/
+web_data/*_backup_*.csv
+구버전외/
